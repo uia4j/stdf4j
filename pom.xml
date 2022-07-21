@@ -19,20 +19,15 @@
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
    <modelVersion>4.0.0</modelVersion>
-
    <groupId>com.tragicphantom.stdf</groupId>
    <artifactId>root</artifactId>
-   <version>0.0.3-SNAPSHOT</version>
+   <version>0.4.0-SNAPSHOT</version>
    <packaging>pom</packaging>
-
    <name>STDF4J :: Root :: ${project.version}</name>
    <description>${project.name}</description>
-
    <modules>
       <module>lib</module>
-      <module>tools</module>
    </modules>
-
    <build>
       <plugins>
          <plugin>
@@ -44,7 +39,13 @@
          </plugin>
       </plugins>
    </build>
-
+	<distributionManagement>
+		<snapshotRepository>
+			<uniqueVersion>false</uniqueVersion>
+			<id>HTKS</id>
+			<url>http://10.160.1.56:17002/repository/sapme4j-snapshots/</url>
+		</snapshotRepository>
+	</distributionManagement>
    <scm>
       <connection>scm:svn:http://stdf4j.googlecode.com/svn/trunk</connection>
       <developerConnection>scm:svn:https://stdf4j.googlecode.com/svn/trunk</developerConnection>
