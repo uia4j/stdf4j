@@ -40,12 +40,23 @@
       </plugins>
    </build>
 	<distributionManagement>
+<<<<<<< HEAD
+=======
+		<repository>
+			<id>HTKS</id>
+			<url>http://10.160.1.56:17002/repository/sapme4j-releases/</url>
+		</repository>
+>>>>>>> 6281e27 (add HTKS distributionManagement)
 		<snapshotRepository>
 			<uniqueVersion>false</uniqueVersion>
 			<id>HTKS</id>
 			<url>http://10.160.1.56:17002/repository/sapme4j-snapshots/</url>
 		</snapshotRepository>
 	</distributionManagement>
+<<<<<<< HEAD
+=======
+
+>>>>>>> 6281e27 (add HTKS distributionManagement)
    <scm>
       <connection>scm:svn:http://stdf4j.googlecode.com/svn/trunk</connection>
       <developerConnection>scm:svn:https://stdf4j.googlecode.com/svn/trunk</developerConnection>
