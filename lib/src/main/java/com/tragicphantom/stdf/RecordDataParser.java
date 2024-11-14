@@ -45,12 +45,17 @@ public class RecordDataParser{
    }
 
    public RecordData parse() throws ParseException{
+      return parse(false);
+   }
+
+   public RecordData parse(boolean printSize) throws ParseException{
       Object[]         fieldList = new Object[desc.size()];
       int              index     = 0;
 
       for(Field field : desc.getFields()){
          Object value = null;
          if(available > 0 && validField(field, fieldList)){
+			 int orig = available;
             //System.err.println(field.getName() + " => " + field.getType() + " => " + field.getLength());
             value = readField(field.getType(),
                               field.getLength(),
@@ -58,6 +63,9 @@ public class RecordDataParser{
                               field.getArrayType(),
                               field.getArraySizeFieldIndex(),
                               fieldList);
+            if(printSize) {
+               System.out.printf("%-15s = %s\n", field.getName(), orig - available);
+            }			   
          }
          else{
             char type = field.getType();
@@ -221,7 +229,8 @@ public class RecordDataParser{
             for(long i = 0; i < byteCount; i++){
                int value = readUnsignedInt(1);
                array[(int)index] = (value & 0xF0) >> 4;
-               if(++index < (count - 1)){
+			   // < or <= ?
+               if(++index <= (count - 1)){
                   array[(int)index] = value & 0x0F;
                   index++;
                }

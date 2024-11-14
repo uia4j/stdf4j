@@ -10,26 +10,23 @@
  *
  * Stdf4j is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  * GNU Lesser General Public License for more details.
  *
  * You should have received a copy of the GNU Lesser General Public License
- * along with stdf4j.  If not, see <http://www.gnu.org/licenses/>.
-**/
+ * along with stdf4j. If not, see <http://www.gnu.org/licenses/>.
+ **/
 package com.tragicphantom.stdf;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.OutputStream;
 import java.io.IOException;
-
+import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-
-import java.util.Map;
-import java.util.HashMap;
 import java.util.Arrays;
-
+import java.util.HashMap;
+import java.util.Map;
 import java.util.zip.GZIPOutputStream;
 
 /**
@@ -37,406 +34,468 @@ import java.util.zip.GZIPOutputStream;
  * Based on pystdf <http://code.google.com/p/pystdf/>
  * And libstdf <http://freestdf.sourceforge.net/>
  */
-public class STDFWriter{
-   private static final ByteOrder byteOrder = ByteOrder.LITTLE_ENDIAN;
+public class STDFWriter {
 
-   private OutputStream stream = null;
+    private static final ByteOrder byteOrder = ByteOrder.LITTLE_ENDIAN;
 
-   public STDFWriter(String fileName) throws IOException{
-      this(new File(fileName));
-   }
+    private OutputStream stream = null;
 
-   public STDFWriter(String fileName, boolean compressed) throws IOException{
-      this(new File(fileName), compressed);
-   }
+    public STDFWriter(String fileName) throws IOException {
+        this(new File(fileName));
+    }
 
-   public STDFWriter(File file) throws IOException{
-      String  name       = file.getName();
-      boolean compressed = false;
+    public STDFWriter(String fileName, boolean compressed) throws IOException {
+        this(new File(fileName), compressed);
+    }
 
-      if(name.endsWith(".z") || name.endsWith(".gz"))
-         compressed = true;
+    public STDFWriter(File file) throws IOException {
+        String name = file.getName();
+        boolean compressed = false;
 
-      open(file, compressed);
-   }
+        if (name.endsWith(".z") || name.endsWith(".gz")) {
+            compressed = true;
+        }
 
-   public STDFWriter(File file, boolean compressed) throws IOException{
-      open(file, compressed);
-   }
+        open(file, compressed);
+    }
 
-   public STDFWriter(OutputStream stream){
-      this.stream = stream;
-   }
+    public STDFWriter(File file, boolean compressed) throws IOException {
+        open(file, compressed);
+    }
 
-   protected void open(File file, boolean compressed) throws IOException{
-      if(compressed)
-         stream = new GZIPOutputStream(new FileOutputStream(file));
-      else
-         stream = new FileOutputStream(file);
-   }
+    public STDFWriter(OutputStream stream) {
+        this.stream = stream;
+    }
 
-   public void close() throws IOException{
-      if(stream != null){
-         stream.close();
-         stream = null;
-      }
-      else
-         throw new NullPointerException();
-   }
+    protected void open(File file, boolean compressed) throws IOException {
+        if (compressed) {
+            this.stream = new GZIPOutputStream(new FileOutputStream(file));
+        }
+        else {
+            this.stream = new FileOutputStream(file);
+        }
+    }
 
-   public void write(Iterable<Record> container) throws IOException{
-      // default to v4 types if none specified
-      write(container, com.tragicphantom.stdf.v4.Types.getRecordDescriptors());
-   }
+    public void close() throws IOException {
+        if (this.stream != null) {
+            this.stream.close();
+            this.stream = null;
+        }
+        else {
+            throw new NullPointerException();
+        }
+    }
 
-   public void write(Iterable<Record> container,
-                     Map<RecordType, RecordDescriptor> records) throws IOException{
-      Map<String, RecordDescriptor> descs = typeNames(records);
+    public void write(Iterable<Record> container) throws IOException {
+        // default to v4 types if none specified
+        write(container, com.tragicphantom.stdf.v4.Types.getRecordDescriptors());
+    }
 
-      for(Record record : container){
-         RecordDescriptor desc = descs.get(record.getType());
-         RecordData       data;
+    public void write(
+            Iterable<Record> container,
+            Map<RecordType, RecordDescriptor> records) throws IOException {
+        Map<String, RecordDescriptor> descs = typeNames(records);
 
-         try{
-            data = record.getData();
-         }
-         catch(java.text.ParseException pe){
-            throw new IOException("Unable to parse record data", pe);
-         }
-
-         int available = getLength(data, desc);
-         writeHeader(available, desc.getRecordType());
-
-         int size = desc.size();
-         Object[] fieldValues = new Object[size];
-         for(int i = 0; i < size; i++)
-            fieldValues[i] = data.getField(i);
-
-         for(Field field : desc.getFields()){
-            String fieldName = field.getName();
-            if(data.hasField(fieldName)){
-               available -= writeField(field.getType(), field.getLength(),
-                                       field.getArrayType(),
-                                       field.getArraySizeFieldIndex(),
-                                       fieldValues, data.getField(fieldName));
-
-               if(available < 0){
-                  //System.err.println(data);
-                  throw new IOException("Ran out of available bytes writing " + record.getType() + "." + fieldName);
-               }
-               else if(available == 0)
-                  break;
+        int xx = 0;
+        for (Record record : container) {
+            ++xx;
+            if (xx == 1945) {
+                System.out.println(record);
             }
-         }
-      }
-   }
+            RecordDescriptor desc = descs.get(record.getType());
+            RecordData data;
 
-   protected Map<String, RecordDescriptor> typeNames(Map<RecordType, RecordDescriptor> records){
-      HashMap<String, RecordDescriptor> descs = new HashMap<String, RecordDescriptor>();
-      for(RecordDescriptor desc : records.values())
-         descs.put(desc.getType(), desc);
-      return descs;
-   }
+            try {
+                data = record.getData();
+            }
+            catch (java.text.ParseException pe) {
+                throw new IOException("Unable to parse record data", pe);
+            }
 
-   protected int getFieldLength(char type, int length,
-                                char arrayType, Object value) throws IOException{
-      int fieldLength = 0;
+            String _fieldName = null;
+            try {
+                int available = getLength(data, desc);
+                writeHeader(available, desc.getRecordType());
 
-      if(type == 'U' || type == 'I'){
-/*
-         boolean valid = true;
-         if(value instanceof Long){
-            long x = (Long)value;
-            if(x == 0)
-               valid = false;
-         }
-         else if(value instanceof Integer){
-            int x = (Integer)value;
-            if(x == 0)
-               valid = false;
-         }
-         else
-            throw new IOException("Invalid numeric type: " + value.getClass().getName());
+                int size = desc.size();
+                Object[] fieldValues = new Object[size];
+                for (int i = 0; i < size; i++) {
+                    fieldValues[i] = data.getField(i);
+                }
 
-         if(valid)
-*/
+                for (Field field : desc.getFields()) {
+                    _fieldName = field.getName();
+                    if (data.hasField(_fieldName)) {
+                        available -= writeField(
+                                field.getType(),
+                                field.getLength(),
+                                field.getArrayType(),
+                                field.getArraySizeFieldIndex(),
+                                fieldValues,
+                                data.getField(_fieldName));
+
+                        if (available < 0) {
+                            //System.err.println(data);
+                            throw new IOException("Ran out of available bytes writing " + record.getType() + "." + _fieldName);
+                        }
+                        else if (available == 0) {
+                            break;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) {
+                throw new IOException(record.getType() + "." + _fieldName + " write failed", ex);
+            }
+        }
+    }
+
+    protected Map<String, RecordDescriptor> typeNames(Map<RecordType, RecordDescriptor> records) {
+        HashMap<String, RecordDescriptor> descs = new HashMap<String, RecordDescriptor>();
+        for (RecordDescriptor desc : records.values()) {
+            descs.put(desc.getType(), desc);
+        }
+        return descs;
+    }
+
+    protected int getFieldLength(
+            char type,
+            int length,
+            char arrayType,
+            Object value) throws IOException {
+        int fieldLength = 0;
+
+        if (type == 'U' || type == 'I') {
             fieldLength += length;
-      }
-      else if(type == 'R'){
-/*
-         if(value instanceof Double){
-            double x = (Double)value;
-            if(x != 0.0)
-               fieldLength += length;
-         }
-         else
-*/
+        }
+        else if (type == 'R') {
             fieldLength += length;
-      }
-      else if(type == 'B' && length == 1){
-/*
-         byte x = (Byte)value;
-         if(x != (byte)0)
-*/
+        }
+        else if (type == 'B' && length == 1) {
             fieldLength++;
-      }
-      else if(type == 'B' || type == 'N' || type == 'D'){
-         if(value instanceof Integer)
-            fieldLength += 4;
-         else if(length < 0)
-            fieldLength += 1 + ((byte[])value).length;
-         else
-            fieldLength += length;
-      }
-      else if(type == 'C'){
-         if(length < 0)
-            fieldLength += 1 + ((String)value).length();
-         else
-            fieldLength += length;
-      }
-      else if(type == 'k'){
-         for(Object o : (Object[])value){
-            if(o != null)
-               fieldLength += getFieldLength(arrayType, length, ' ', o);
-         }
-      }
-      else if(type == 'V'){
-         fieldLength += 2;
-         for(Object o : (Object[])value){
-            if(o != null){
-               if(o instanceof Integer)
-                  fieldLength += 2;
-               else if(o instanceof Long)
-                  fieldLength += 4;
-               else if(o instanceof String)
-                  fieldLength += ((String)o).length();
-               else if(o instanceof Byte)
-                  fieldLength++;
-               else if(o instanceof Float)
-                  fieldLength += 4;
-               else if(o instanceof Double)
-                  fieldLength += 8;
+        }
+        else if (type == 'B' || type == 'N') {
+            if (value instanceof Integer) {
+                fieldLength += 4;
             }
-         }
-      }
-
-      return fieldLength;
-   }
-
-   protected int getLength(RecordData data,
-                           RecordDescriptor desc) throws IOException{
-      int length = 0;
-      for(Field field : desc.getFields()){
-         String fieldName = field.getName();
-         if(data.hasField(fieldName)){
-            Object value = data.getField(fieldName);
-            if(value != null)
-               length += getFieldLength(field.getType(), field.getLength(),
-                                        field.getArrayType(), value);
-            else if(field.getType() == 'C' && field.getLength() < 0)
-               length++;
-         }
-      }
-      return length;
-   }
-
-   private void writeHeader(int length, RecordType rt) throws IOException{
-      writeUnsigned(length         , 2);
-      writeUnsigned(rt.getType()   , 1);
-      writeUnsigned(rt.getSubType(), 1);
-   }
-
-   protected int writeField(char type, int length,
-                            char arrayType, int arraySizeFieldIndex,
-                            Object[] fields, Object value) throws IOException{
-      switch(type){
-         case 'U':
-            if(value instanceof Integer)
-               return writeUnsigned(((Integer)value).longValue(), length);
-            else
-               return writeUnsigned((Long)value, length);
-         case 'I':
-            return writeSigned((Integer)value, length);
-         case 'B':
-         case 'N':
-            {
-               byte [] bytes;
-
-               if(value instanceof Byte)
-                  bytes = new byte[]{ (Byte)value };
-               else if(value instanceof Integer)
-                  bytes = new byte[]{ (byte)(int)(Integer)value };
-               else
-                  bytes = (byte[])value;
-
-               int extra = 0;
-               int count;
-               if(length < 0){
-                  count = bytes.length;
-                  writeUnsigned(count, 1);
-                  extra = 1;
-               }
-               else
-                  count = length;
-
-               return writeBytes(bytes, count) + extra;
+            else if (length < 0) {
+                fieldLength += 1 + ((byte[]) value).length;
             }
-         case 'D':
-            return writeBits((byte[])value, length);
-         case 'C':
-            return writeString((String)value, length);
-         case 'R':
-            {
-               ByteBuffer buffer = ByteBuffer.allocate(length).order(byteOrder);
-               if(length == 4){
-                  if(value instanceof Double)
-                     buffer.putFloat(((Double)value).floatValue());
-                  else
-                     buffer.putFloat((Float)value);
-               }
-               else
-                  buffer.putDouble((Double)value);
-               return writeBytes(buffer.array(), length);
+            else {
+                fieldLength += length;
             }
-         case 'V':
-            return writeVariableTypeList(value);
-         case 'k':
-            return writeArray(arrayType, length,
-                              arraySizeFieldIndex, fields, value);
-      }
+        }
+        else if (type == 'D') {
+            if (length < 0) {
+                fieldLength += 2 + ((byte[]) value).length;
+            }
+            else {
+                fieldLength += 2 + length;
+            }
+        }
+        else if (type == 'C') {
+            if (length < 0) {
+                fieldLength += 1 + ((String) value).length();
+            }
+            else {
+                fieldLength += length;
+            }
+        }
+        else if (type == 'k') {
+            Object[] list = (Object[]) value;
+            if (arrayType == 'N') {
+                fieldLength += (list.length / 2);
+            }
+            else {
+                for (Object o : list) {
+                    if (o != null) {
+                        fieldLength += getFieldLength(arrayType, length, ' ', o);
+                    }
+                }
+            }
+        }
+        else if (type == 'V') {
+            fieldLength += 2;
+            for (Object o : (Object[]) value) {
+                if (o != null) {
+                    if (o instanceof Integer) {
+                        fieldLength += 2;
+                    }
+                    else if (o instanceof Long) {
+                        fieldLength += 4;
+                    }
+                    else if (o instanceof String) {
+                        fieldLength += ((String) o).length();
+                    }
+                    else if (o instanceof Byte) {
+                        fieldLength++;
+                    }
+                    else if (o instanceof Float) {
+                        fieldLength += 4;
+                    }
+                    else if (o instanceof Double) {
+                        fieldLength += 8;
+                    }
+                }
+            }
+        }
 
-      throw new IOException("Invalid type code: " + type);
-   }
+        return fieldLength;
+    }
 
-   protected int writeSigned(int value, int numBits) throws IOException{
-      ByteBuffer buffer = ByteBuffer.allocate(numBits).order(byteOrder);
-      switch(numBits){
-         case 1:
-            buffer.put((byte)value);
-            break;
-         case 2:
-            buffer.putShort((short)value);
-            break;
-         case 4:
-            buffer.putInt(value);
-            break;
-         default:
-            throw new IOException("Invalid number of bits for signed write: " + numBits);
-      }
+    protected int getLength(
+            RecordData data,
+            RecordDescriptor desc) throws IOException {
+        int length = 0;
+        for (Field field : desc.getFields()) {
+            String fieldName = field.getName();
+            if (data.hasField(fieldName)) {
+                Object value = data.getField(fieldName);
+                if (value != null) {
+                    length += getFieldLength(field.getType(), field.getLength(), field.getArrayType(), value);
+                }
+                else if (field.getType() == 'C' && field.getLength() < 0) {
+                    length++;
+                }
+            }
+        }
+        return length;
+    }
 
-      stream.write(buffer.array());
-      return numBits;
-   }
+    private void writeHeader(int length, RecordType rt) throws IOException {
+        writeUnsigned(length, 2);
+        writeUnsigned(rt.getType(), 1);
+        writeUnsigned(rt.getSubType(), 1);
+    }
 
-   protected int writeUnsigned(long value, int numBits) throws IOException{
-      ByteBuffer buffer = ByteBuffer.allocate(numBits).order(byteOrder);
-      switch(numBits){
-         case 1:
-            buffer.put((byte)value);
-            break;
-         case 2:
-            buffer.putShort((short)value);
-            break;
-         case 4:
-            buffer.putInt((int)value);
-            break;
-         case 8:
-            buffer.putLong(value);
-         default:
-            throw new IOException("Invalid number of bits for unsigned write: " + numBits);
-      }
+    protected int writeField(
+            char type,
+            int length,
+            char arrayType,
+            int arraySizeFieldIndex,
+            Object[] fields,
+            Object value) throws IOException {
+        switch (type) {
+            case 'U':
+                if (value instanceof Integer) {
+                    return writeUnsigned(((Integer) value).longValue(), length);
+                }
+                else {
+                    return writeUnsigned((Long) value, length);
+                }
+            case 'I':
+                return writeSigned((Integer) value, length);
+            case 'B':
+            case 'N': {
+                byte[] bytes;
+                if (value instanceof Byte) {
+                    bytes = new byte[] { (Byte) value };
+                }
+                else if (value instanceof Integer) {
+                    bytes = new byte[] { (byte) (int) (Integer) value };
+                }
+                else {
+                    bytes = (byte[]) value;
+                }
 
-      stream.write(buffer.array());
-      return numBits;
-   }
+                int extra = 0;
+                int count;
+                if (length < 0) {
+                    count = bytes.length;
+                    writeUnsigned(count, 1);
+                    extra = 1;
+                }
+                else {
+                    count = length;
+                }
 
-   protected int writeBits(byte [] bytes, int length) throws IOException{
-      int numBits = 0;
-      int extra   = 0;
-      if(length < 0){
-         if(bytes == null)
-            bytes = new byte[]{};
+                return writeBytes(bytes, count) + extra;
+            }
+            case 'D':
+                return writeBits((byte[]) value, length);
+            case 'C':
+                return writeString((String) value, length);
+            case 'R': {
+                ByteBuffer buffer = ByteBuffer.allocate(length).order(byteOrder);
+                if (length == 4) {
+                    if (value instanceof Double) {
+                        buffer.putFloat(((Double) value).floatValue());
+                    }
+                    else {
+                        buffer.putFloat((Float) value);
+                    }
+                }
+                else {
+                    buffer.putDouble((Double) value);
+                }
+                return writeBytes(buffer.array(), length);
+            }
+            case 'V':
+                return writeVariableTypeList(value);
+            case 'k':
+                return writeArray(arrayType, length,
+                        arraySizeFieldIndex, fields, value);
+        }
 
-         numBits = bytes.length;
-         writeUnsigned(numBits, 2);
-         extra = 2;
-      }
-      else
-         numBits = length;
+        throw new IOException("Invalid type code: " + type);
+    }
 
-      length = numBits / 8;
-      if((numBits % 8) > 0)
-         length++;
+    protected int writeSigned(int value, int numBits) throws IOException {
+        ByteBuffer buffer = ByteBuffer.allocate(numBits).order(byteOrder);
+        switch (numBits) {
+            case 1:
+                buffer.put((byte) value);
+                break;
+            case 2:
+                buffer.putShort((short) value);
+                break;
+            case 4:
+                buffer.putInt(value);
+                break;
+            default:
+                throw new IOException("Invalid number of bits for signed write: " + numBits);
+        }
 
-      return writeBytes(bytes, length) + extra;
-   }
+        this.stream.write(buffer.array());
+        return numBits;
+    }
 
-   protected int writeBytes(byte [] bytes, int length) throws IOException{
-      stream.write(bytes, 0, length);
-      return length;
-   }
+    protected int writeUnsigned(long value, int numBits) throws IOException {
+        ByteBuffer buffer = ByteBuffer.allocate(numBits).order(byteOrder);
+        switch (numBits) {
+            case 1:
+                buffer.put((byte) value);
+                break;
+            case 2:
+                buffer.putShort((short) value);
+                break;
+            case 4:
+                buffer.putInt((int) value);
+                break;
+            case 8:
+                buffer.putLong(value);
+            default:
+                throw new IOException("Invalid number of bits for unsigned write: " + numBits);
+        }
 
-   protected int writeString(String value, int length) throws IOException{
-      int extra = 0;
-      int count;
-      if(length < 0){
-         if(value == null)
-            value = "";
+        this.stream.write(buffer.array());
+        return numBits;
+    }
 
-         count = value.length();
-         writeUnsigned(count, 1);
-         extra = 1;
-      }
-      else{
-         count = length;
+    protected int writeBits(byte[] bytes, int length) throws IOException {
+        int numBits = 0;
+        int extra = 0;
+        if (length < 0) {
+            if (bytes == null) {
+                bytes = new byte[] {};
+            }
+            numBits = bytes.length * 8;
+            extra = 2;
+        }
+        else {
+            numBits = length * 8;
+        }
 
-         if(value == null){
-            char [] dummy = new char[count];
-            Arrays.fill(dummy, ' ');
-            value = new String(dummy);
-         }
-      }
+        writeUnsigned(numBits, 2);
+        return writeBytes(bytes, numBits / 8) + extra;
+    }
 
-      return writeBytes(value.getBytes(), count) + extra;
-   }
+    protected int writeBytes(byte[] bytes, int length) throws IOException {
+        this.stream.write(bytes, 0, length);
+        return length;
+    }
 
-   protected int writeVariableTypeList(Object value) throws IOException{
-      Object [] list = (Object[])value;
-      writeUnsigned(list.length, 2);
-      int length = 2;
-      for(Object o : list){
-         if(o == null)
-            throw new IOException("Null value in variable type list");
-         else{
-            if(o instanceof Integer)
-               length += writeSigned((Integer)o, 2);
-            else if(o instanceof Long)
-               length += writeUnsigned((Long)o, 4);
-            else if(o instanceof String)
-               length += writeString((String)o, -1);
-            else if(o instanceof Byte)
-               length += writeBytes(new byte[]{ (Byte)o }, 1);
-            else if(o instanceof Float)
-               length += writeField('R', 4, ' ', -1, null, o);
-            else if(o instanceof Double)
-               length += writeField('R', 8, ' ', -1, null, o);
-            else
-               throw new IOException("Unknown variable type: " + o.getClass().getName());
-         }
-      }
+    protected int writeString(String value, int length) throws IOException {
+        int extra = 0;
+        int count;
+        if (length < 0) {
+            if (value == null) {
+                value = "";
+            }
 
-      return length;
-   }
+            count = value.length();
+            writeUnsigned(count, 1);
+            extra = 1;
+        }
+        else {
+            count = length;
 
-   protected int writeArray(char type, int length,
-                            int fieldIndex, Object[] fields, Object value) throws IOException{
-      Object[] list  = (Object[])value;
-      long     count = (Long)fields[fieldIndex];
-      int      size  = 0;
+            if (value == null) {
+                char[] dummy = new char[count];
+                Arrays.fill(dummy, ' ');
+                value = new String(dummy);
+            }
+        }
 
-      for(Object x : list)
-         size += writeField(type, length, ' ', -1, fields, x);
+        return writeBytes(value.getBytes(), count) + extra;
+    }
 
-      return size;
-   }
+    protected int writeVariableTypeList(Object value) throws IOException {
+        Object[] list = (Object[]) value;
+        writeUnsigned(list.length, 2);
+        int length = 2;
+        for (Object o : list) {
+            if (o == null) {
+                throw new IOException("Null value in variable type list");
+            }
+            else {
+                if (o instanceof Integer) {
+                    length += writeSigned((Integer) o, 2);
+                }
+                else if (o instanceof Long) {
+                    length += writeUnsigned((Long) o, 4);
+                }
+                else if (o instanceof String) {
+                    length += writeString((String) o, -1);
+                }
+                else if (o instanceof Byte) {
+                    length += writeBytes(new byte[] { (Byte) o }, 1);
+                }
+                else if (o instanceof Float) {
+                    length += writeField('R', 4, ' ', -1, null, o);
+                }
+                else if (o instanceof Double) {
+                    length += writeField('R', 8, ' ', -1, null, o);
+                }
+                else {
+                    throw new IOException("Unknown variable type: " + o.getClass().getName());
+                }
+            }
+        }
+
+        return length;
+    }
+
+    protected int writeArray(
+            char type,
+            int length,
+            int fieldIndex,
+            Object[] fields,
+            Object value) throws IOException {
+        Object[] list = (Object[]) value;
+
+        if (type == 'N') {
+            return _writeN(list);
+        }
+        else {
+            int size = 0;
+            for (Object x : list) {
+                size += writeField(type, length, ' ', -1, fields, x);
+            }
+            return size;
+        }
+    }
+
+    protected int _writeN(Object[] list) throws IOException {
+        byte[] bytes = new byte[list.length / 2];
+        for (int i = 0; i < bytes.length; i++) {
+            int l = Integer.parseInt(list[2 * i].toString());
+            int r = Integer.parseInt(list[2 * i + 1].toString());
+            bytes[i] = (byte) (l << 4);
+            bytes[i] = (byte) (bytes[i] | (0x0f & r));
+        }
+        writeBytes(bytes, bytes.length);
+        return bytes.length;
+    }
+
 }

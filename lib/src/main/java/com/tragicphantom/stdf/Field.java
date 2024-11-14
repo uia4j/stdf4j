@@ -130,4 +130,9 @@ public class Field{
       }
       return valid;
    }
+   
+   @Override
+   public String toString() {
+      return this.name;
+   }
 }

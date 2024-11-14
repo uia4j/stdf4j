@@ -62,6 +62,15 @@ public class Record {
         return this.rd;
     }
 
+    public void printParingInfo() {
+        try {
+            new RecordDataParser(this.desc, this.pos, this.data, this.byteOrder).parse(true);
+        }
+        catch (Exception ex) {
+
+        }
+    }
+
     public void clean() {
         if (this.rd != null) {
             this.rd.clean();
