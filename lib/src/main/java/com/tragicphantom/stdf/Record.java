@@ -62,7 +62,7 @@ public class Record {
         return this.rd;
     }
 
-    public void printParingInfo() {
+    public void printParsingInfo() {
         try {
             new RecordDataParser(this.desc, this.pos, this.data, this.byteOrder).parse(true);
         }

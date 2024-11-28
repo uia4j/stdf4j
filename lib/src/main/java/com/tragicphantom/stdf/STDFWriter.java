@@ -96,12 +96,7 @@ public class STDFWriter {
             Map<RecordType, RecordDescriptor> records) throws IOException {
         Map<String, RecordDescriptor> descs = typeNames(records);
 
-        int xx = 0;
         for (Record record : container) {
-            ++xx;
-            if (xx == 1945) {
-                System.out.println(record);
-            }
             RecordDescriptor desc = descs.get(record.getType());
             RecordData data;
 
@@ -175,6 +170,7 @@ public class STDFWriter {
             fieldLength++;
         }
         else if (type == 'B' || type == 'N') {
+            // 2024-11-28, KYLE, remove type == 'D'
             if (value instanceof Integer) {
                 fieldLength += 4;
             }
@@ -186,6 +182,7 @@ public class STDFWriter {
             }
         }
         else if (type == 'D') {
+            // 2024-11-28, KYLE, add type == 'D'
             if (length < 0) {
                 fieldLength += 2 + ((byte[]) value).length;
             }
@@ -203,6 +200,7 @@ public class STDFWriter {
         }
         else if (type == 'k') {
             Object[] list = (Object[]) value;
+            // 2024-11-28, KYLE, handle 'N'
             if (arrayType == 'N') {
                 fieldLength += (list.length / 2);
             }
@@ -474,6 +472,7 @@ public class STDFWriter {
             Object value) throws IOException {
         Object[] list = (Object[]) value;
 
+        // 2024-11-28, KYLE
         if (type == 'N') {
             return _writeN(list);
         }
@@ -486,6 +485,7 @@ public class STDFWriter {
         }
     }
 
+    // 2024-11-28, KYLE
     protected int _writeN(Object[] list) throws IOException {
         byte[] bytes = new byte[list.length / 2];
         for (int i = 0; i < bytes.length; i++) {

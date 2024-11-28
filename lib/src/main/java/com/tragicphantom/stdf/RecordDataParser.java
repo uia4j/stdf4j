@@ -229,6 +229,7 @@ public class RecordDataParser{
             for(long i = 0; i < byteCount; i++){
                int value = readUnsignedInt(1);
                array[(int)index] = (value & 0xF0) >> 4;
+               // 2024-11-28, KYLE
 			   // < or <= ?
                if(++index <= (count - 1)){
                   array[(int)index] = value & 0x0F;
