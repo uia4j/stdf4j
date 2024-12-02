@@ -10,313 +10,361 @@
  *
  * Stdf4j is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  * GNU Lesser General Public License for more details.
  *
  * You should have received a copy of the GNU Lesser General Public License
- * along with stdf4j.  If not, see <http://www.gnu.org/licenses/>.
-**/
+ * along with stdf4j. If not, see <http://www.gnu.org/licenses/>.
+ **/
 package com.tragicphantom.stdf;
 
-import java.util.Arrays;
-
 import java.nio.ByteOrder;
-
 import java.text.ParseException;
+import java.util.Arrays;
 
 import com.tragicphantom.stdf.util.ByteArray;
 
-public class RecordDataParser{
-   private RecordDescriptor desc;
-   private int              pos;
-   private byte[]           data;
-   private ByteArray        byteArray;
-   private int              available;
-   private int              offset;
+public class RecordDataParser {
 
-   public RecordDataParser(RecordDescriptor desc, int pos, byte [] data,
-                           ByteOrder byteOrder){
-      this.desc      = desc;
-      this.pos       = pos;
-      this.data      = data;
-      this.byteArray = new ByteArray(byteOrder);
-      this.available = data.length;
-      this.offset    = 0;
-   }
+    private RecordDescriptor desc;
 
-   public RecordData parse() throws ParseException{
-      return parse(false);
-   }
+    private int pos;
 
-   public RecordData parse(boolean printSize) throws ParseException{
-      Object[]         fieldList = new Object[desc.size()];
-      int              index     = 0;
+    private byte[] data;
 
-      for(Field field : desc.getFields()){
-         Object value = null;
-         if(available > 0 && validField(field, fieldList)){
-			 int orig = available;
-            //System.err.println(field.getName() + " => " + field.getType() + " => " + field.getLength());
-            value = readField(field.getType(),
-                              field.getLength(),
-                              field.getLengthFieldIndex(),
-                              field.getArrayType(),
-                              field.getArraySizeFieldIndex(),
-                              fieldList);
-            if(printSize) {
-               System.out.printf("%-15s = %s\n", field.getName(), orig - available);
-            }			   
-         }
-         else{
-            char type = field.getType();
-            if(type == 'U' || type == 'I')
-               value = Integer.valueOf(0);
-            else if(type == 'R')
-               value = Double.valueOf(0.0);
-            else if(type == 'k')
-               value = readArray(field.getArrayType(),
-                                 field.getArraySizeFieldIndex(),
-                                 field.getLengthFieldIndex(),
-                                 field.getLength(),
-                                 fieldList, true);
-            else if(type == 'B' && field.getLength() == 1)
-               value = Byte.valueOf((byte)0);
-         }
+    private ByteArray byteArray;
 
-         //System.err.println("(" + available + ") " + field.getName() + "[" + field.getType() + "] = " + value);
+    private int available;
 
-         fieldList[index] = value;
-         index++;
-      }
+    private int offset;
 
-      return new RecordData(desc, fieldList);
-   }
+    public RecordDataParser(RecordDescriptor desc, int pos, byte[] data, ByteOrder byteOrder) {
+        this.desc = desc;
+        this.pos = pos;
+        this.data = data;
+        this.byteArray = new ByteArray(byteOrder);
+        this.available = data.length;
+        this.offset = 0;
+    }
 
-   protected boolean validField(Field field, Object[] values){
-      boolean valid = true;
-      if(field.getFlagIndex() >= 0 && field.getFlagIndex() <= values.length){
-         byte flag = (Byte)values[field.getFlagIndex()];
-         valid = field.isValid(flag);
-      }
-      return valid;
-   }
+    public RecordData parse() throws ParseException {
+        return parse(false);
+    }
 
-   protected Object readField(char type, int length, int lengthFieldIndex,
-                              char arrayType,
-                              int arraySizeFieldIndex,
-                              Object[] fields) throws ParseException{
-      switch(type){
-         case 'U':
-            if(lengthFieldIndex >= 0)
-               return readUnsigned((int)getFieldSize(fields[lengthFieldIndex]));
-            else
-               return readUnsigned(length);
-         case 'I':
-            if(lengthFieldIndex >= 0)
-               return readSigned((int)getFieldSize(fields[lengthFieldIndex]));
-            else
-               return readSigned(length);
-         case 'B':
-         case 'N':
-            if(length < 0)
-               return getBytes(readUnsignedInt(1));
-            else{
-               if(length == 1)
-                  return getBytes(1)[0];
-               else
-                  return getBytes(length);
+    public RecordData parse(boolean printSize) throws ParseException {
+        Object[] fieldList = new Object[this.desc.size()];
+        int index = 0;
+
+        int c = 0;
+        int p = this.pos;
+        for (Field field : this.desc.getFields()) {
+            Object value = null;
+            if (this.available > 0 && validField(field, fieldList)) {
+                int orig = this.available;
+                //System.err.println(field.getName() + " => " + field.getType() + " => " + field.getLength());
+                value = readField(field.getType(),
+                        field.getLength(),
+                        field.getLengthFieldIndex(),
+                        field.getArrayType(),
+                        field.getArraySizeFieldIndex(),
+                        fieldList);
+                if (printSize) {
+                    int bs = orig - this.available;
+                    c += bs;
+                    if (value instanceof Object[]) {
+                        System.out.printf("%-15s = %3s/%-10s %s\n", field.getName(), bs, p, Arrays.asList((Object[]) value));
+                    }
+                    else {
+                        System.out.printf("%-15s = %3s/%-10s '%s'\n", field.getName(), bs, p, value);
+                    }
+                    p += bs;
+                }
             }
-         case 'D':
-            return readBits(length);
-         case 'C':
-         case 'S':
-            if(length >= 0)
-               return readString(length);
-            else if(lengthFieldIndex >= 0)
-               return readString((int)getFieldSize(fields[lengthFieldIndex]));
-            else if(type == 'S')
-               return readString(readUnsignedInt(2));
-            else // type == 'C'
-               return readString(readUnsignedInt(1));
-         case 'R':
-            if(length == 4)
-               return new Float(byteArray.toFloat(getBytes(4)));
-            else
-               return new Double(byteArray.toDouble(getBytes(8)));
-         case 'V':
-            return readVariableTypeList();
-         case 'k':
-            return readArray(arrayType, arraySizeFieldIndex, lengthFieldIndex,
-                             length, fields, false);
-      }
-
-      throw new ParseException("Invalid type code: " + type, pos);
-   }
-
-   protected Object[] readVariableTypeList() throws ParseException{
-      int length = readUnsignedInt(2);
-      Object[] list = new Object[length];
-      for(int i = 0; i < length; i++){
-         byte type = getBytes(1)[0];
-         switch(type){
-            case 0:
-               // just padding, no need to read anything
-               break;
-            case 1:
-               list[i] = readUnsignedInt(1);
-               break;
-            case 2:
-               list[i] = readUnsignedInt(2);
-               break;
-            case 3:
-               list[i] = readUnsigned(4);
-               break;
-            case 4:
-               list[i] = readSigned(1);
-               break;
-            case 5:
-               list[i] = readSigned(2);
-               break;
-            case 6:
-               list[i] = readSigned(4);
-               break;
-            case 7:
-               list[i] = readField('R', 4, -1, ' ', -1, null);
-               break;
-            case 8:
-               list[i] = readField('R', 8, -1, ' ', -1, null);
-               break;
-            case 10:
-               list[i] = readField('C', -1, -1, ' ', -1, null);
-               break;
-            case 11:
-               list[i] = readField('B', -1, -1, ' ', -1, null);
-               break;
-            case 12:
-               list[i] = readField('D', -1, -1, ' ', -1, null);
-               break;
-            case 13:
-               list[i] = readField('U', 1, -1, ' ', -1, null);
-               break;
-            default:
-               // we may have prematurely found the end of the array
-               // assume any remaining bytes belong to the next record
-               // this works around a bug with some test programs writing
-               // invalid GDR records
-               available = 0;
-               break;
-         }
-         //System.err.print("read [" + (i + 1) + "/" + length + " => " + type + "]: ");
-         //System.err.println(list[i] != null ? list[i].toString() : "<null>");
-      }
-
-      return list;
-   }
-
-   protected Object[] readArray(char type, int fieldIndex,
-                                int lengthFieldIndex,
-                                int length, Object[] fields,
-                                boolean fillNull)
-                               throws ParseException{
-      long count = getFieldSize(fields[fieldIndex]);
-
-      Object[] array = new Object[(int)count];
-
-      if(!fillNull){
-         if(type == 'N' && length == 1){
-            long byteCount = count / 2 + count % 2;
-            long index     = 0;
-            for(long i = 0; i < byteCount; i++){
-               int value = readUnsignedInt(1);
-               array[(int)index] = (value & 0xF0) >> 4;
-               // 2024-11-28, KYLE
-			   // < or <= ?
-               if(++index <= (count - 1)){
-                  array[(int)index] = value & 0x0F;
-                  index++;
-               }
+            else {
+                char type = field.getType();
+                if (type == 'U' || type == 'I') {
+                    value = Integer.valueOf(0);
+                }
+                else if (type == 'R') {
+                    value = Double.valueOf(0.0);
+                }
+                else if (type == 'k') {
+                    value = readArray(field.getArrayType(),
+                            field.getArraySizeFieldIndex(),
+                            field.getLengthFieldIndex(),
+                            field.getLength(),
+                            fieldList, true);
+                }
+                else if (type == 'B' && field.getLength() == 1) {
+                    value = Byte.valueOf((byte) 0);
+                }
             }
-         }
-         else{
-            if(lengthFieldIndex >= 0)
-               length = (int)getFieldSize(fields[lengthFieldIndex]);
 
-            for(long i = 0; i < count; i++)
-               array[(int)i] = readField(type, length, -1, ' ', -1, null);
-         }
-      }
+            //System.err.println("(" + available + ") " + field.getName() + "[" + field.getType() + "] = " + value);
 
-      return array;
-   }
+            fieldList[index] = value;
+            index++;
+        }
+        if (printSize) {
+            System.out.println("total=" + c);
+        }
 
-   protected long getFieldSize(Object field){
-      long size = 0;
-      if(field instanceof Long)
-         size = (Long)field;
-      else
-         size = (long)(int)(Integer)field;
-      return size;
-   }
+        return new RecordData(this.desc, fieldList);
+    }
 
-   protected String readString(int length){
-       /**
-       * The following is a trick from Trevor Pounds:
-       * The following byte[] to char[] conversion is much faster than the
-       * internal character encoding logic used by java.lang.String which
-       * is slow due to several extraneous method calls and object alloction
-       * to support charset detection and encoding. Since we only care about
-       * UTF-8 we can bypass all of the slowness with a custom conversion loop.
-       * FWIW, hotspot may optimize the generalized UTF-8 java.lang.String case
-       * but from my testing this custom logic outperforms the internal charset
-       * encoding algorithm (i.e. -agentlib:hprof=cpu=times).
-       */
-      final byte[] bbuf = getBytes(length);
+    protected boolean validField(Field field, Object[] values) {
+        boolean valid = true;
+        if (field.getFlagIndex() >= 0 && field.getFlagIndex() <= values.length) {
+            byte flag = (Byte) values[field.getFlagIndex()];
+            valid = field.isValid(flag);
+        }
+        return valid;
+    }
 
-      length = bbuf.length; // adjust according to how much data actually read
+    protected Object readField(
+            char type,
+            int length,
+            int lengthFieldIndex,
+            char arrayType,
+            int arraySizeFieldIndex,
+            Object[] fields) throws ParseException {
+        switch (type) {
+            case 'U':
+                if (lengthFieldIndex >= 0) {
+                    return readUnsigned((int) getFieldSize(fields[lengthFieldIndex]));
+                }
+                else {
+                    return readUnsigned(length);
+                }
+            case 'I':
+                if (lengthFieldIndex >= 0) {
+                    return readSigned((int) getFieldSize(fields[lengthFieldIndex]));
+                }
+                else {
+                    return readSigned(length);
+                }
+            case 'B':
+            case 'N':
+                if (length < 0) {
+                    return getBytes(readUnsignedInt(1));
+                }
+                else {
+                    if (length == 1) {
+                        return getBytes(1)[0];
+                    }
+                    else {
+                        return getBytes(length);
+                    }
+                }
+            case 'D':
+                return readBits(length);
+            case 'C':
+            case 'S':
+                if (length >= 0) {
+                    return readString(length);
+                }
+                else if (lengthFieldIndex >= 0) {
+                    return readString((int) getFieldSize(fields[lengthFieldIndex]));
+                }
+                else if (type == 'S') {
+                    return readString(readUnsignedInt(2));
+                }
+                else {
+                    return readString(readUnsignedInt(1));
+                }
+            case 'R':
+                if (length == 4) {
+                    return new Float(this.byteArray.toFloat(getBytes(4)));
+                }
+                else {
+                    return new Double(this.byteArray.toDouble(getBytes(8)));
+                }
+            case 'V':
+                return readVariableTypeList();
+            case 'k':
+                return readArray(arrayType, arraySizeFieldIndex, lengthFieldIndex,
+                        length, fields, false);
+        }
 
-      char [] cbuf = new char[length];
-      for(int i = 0; i < length; i++)
-         cbuf[i] = (char) (0xFF & bbuf[i]);
+        throw new ParseException("Invalid type code: " + type, this.pos);
+    }
 
-      return new String(cbuf, 0, length).intern();
-   }
+    protected Object[] readVariableTypeList() throws ParseException {
+        int length = readUnsignedInt(2);
+        Object[] list = new Object[length];
+        for (int i = 0; i < length; i++) {
+            byte type = getBytes(1)[0];
+            switch (type) {
+                case 0:
+                    // just padding, no need to read anything
+                    break;
+                case 1:
+                    list[i] = readUnsignedInt(1);
+                    break;
+                case 2:
+                    list[i] = readUnsignedInt(2);
+                    break;
+                case 3:
+                    list[i] = readUnsigned(4);
+                    break;
+                case 4:
+                    list[i] = readSigned(1);
+                    break;
+                case 5:
+                    list[i] = readSigned(2);
+                    break;
+                case 6:
+                    list[i] = readSigned(4);
+                    break;
+                case 7:
+                    list[i] = readField('R', 4, -1, ' ', -1, null);
+                    break;
+                case 8:
+                    list[i] = readField('R', 8, -1, ' ', -1, null);
+                    break;
+                case 10:
+                    list[i] = readField('C', -1, -1, ' ', -1, null);
+                    break;
+                case 11:
+                    list[i] = readField('B', -1, -1, ' ', -1, null);
+                    break;
+                case 12:
+                    list[i] = readField('D', -1, -1, ' ', -1, null);
+                    break;
+                case 13:
+                    list[i] = readField('U', 1, -1, ' ', -1, null);
+                    break;
+                default:
+                    // we may have prematurely found the end of the array
+                    // assume any remaining bytes belong to the next record
+                    // this works around a bug with some test programs writing
+                    // invalid GDR records
+                    this.available = 0;
+                    break;
+            }
+            //System.err.print("read [" + (i + 1) + "/" + length + " => " + type + "]: ");
+            //System.err.println(list[i] != null ? list[i].toString() : "<null>");
+        }
 
-   protected int readSigned(int length){
-      return byteArray.toSigned(getBytes(length), length);
-   }
+        return list;
+    }
 
-   protected long readUnsigned(int length){
-      return byteArray.toUnsigned(getBytes(length), length);
-   }
+    protected Object[] readArray(
+            char type,
+            int fieldIndex,
+            int lengthFieldIndex,
+            int length,
+            Object[] fields,
+            boolean fillNull) throws ParseException {
+        long count = getFieldSize(fields[fieldIndex]);
 
-   protected int readUnsignedInt(int length){
-      return byteArray.toUnsignedInt(getBytes(length), length);
-   }
+        Object[] array = new Object[(int) count];
 
-   protected byte[] readBits(int length){
-      int numBits = 0;
-      if(length < 0)
-         numBits = readUnsignedInt(2);
-      else
-         numBits = length;
+        if (!fillNull) {
+            if (type == 'N' && length == 1) {
+                long byteCount = count / 2 + count % 2;
+                long index = 0;
+                for (long i = 0; i < byteCount; i++) {
+                    int value = readUnsignedInt(1);
+                    // 2024-11-28, KYLE
+                    // first is low 4 bits
+                    array[(int) index] = value & 0x0f;
+                    // < or <= ?
+                    if (++index <= (count - 1)) {
+                        // second is high 4 bits
+                        array[(int) index] = (value & 0xf0) >> 4;
+                        index++;
+                    }
+                }
+            }
+            else {
+                if (lengthFieldIndex >= 0) {
+                    length = (int) getFieldSize(fields[lengthFieldIndex]);
+                }
 
-      length = numBits / 8;
-      if((numBits % 8) > 0)
-         length++;
+                for (long i = 0; i < count; i++) {
+                    array[(int) i] = readField(type, length, -1, ' ', -1, null);
+                }
+            }
+        }
 
-      return getBytes(length);
-   }
+        return array;
+    }
 
-   protected byte[] getBytes(int numBytes){
-      available -= numBytes;
-      if(available < 0){
-         numBytes += available;
-         available = 0;
-      }
+    protected long getFieldSize(Object field) {
+        long size = 0;
+        if (field instanceof Long) {
+            size = (Long) field;
+        }
+        else {
+            size = (Integer) field;
+        }
+        return size;
+    }
 
-      byte[] bytes = Arrays.copyOfRange(data, offset, offset + numBytes);
-      offset += numBytes;
+    protected String readString(int length) {
+        /**
+        * The following is a trick from Trevor Pounds:
+        * The following byte[] to char[] conversion is much faster than the
+        * internal character encoding logic used by java.lang.String which
+        * is slow due to several extraneous method calls and object alloction
+        * to support charset detection and encoding. Since we only care about
+        * UTF-8 we can bypass all of the slowness with a custom conversion loop.
+        * FWIW, hotspot may optimize the generalized UTF-8 java.lang.String case
+        * but from my testing this custom logic outperforms the internal charset
+        * encoding algorithm (i.e. -agentlib:hprof=cpu=times).
+        */
+        final byte[] bbuf = getBytes(length);
 
-      return bytes;
-   }
+        length = bbuf.length; // adjust according to how much data actually read
+
+        char[] cbuf = new char[length];
+        for (int i = 0; i < length; i++) {
+            cbuf[i] = (char) (0xFF & bbuf[i]);
+        }
+
+        return new String(cbuf, 0, length).intern();
+    }
+
+    protected int readSigned(int length) {
+        return this.byteArray.toSigned(getBytes(length), length);
+    }
+
+    protected long readUnsigned(int length) {
+        return this.byteArray.toUnsigned(getBytes(length), length);
+    }
+
+    protected int readUnsignedInt(int length) {
+        return this.byteArray.toUnsignedInt(getBytes(length), length);
+    }
+
+    protected byte[] readBits(int length) {
+        int numBits = 0;
+        if (length < 0) {
+            numBits = readUnsignedInt(2);
+        }
+        else {
+            numBits = length;
+        }
+
+        length = numBits / 8;
+        if ((numBits % 8) > 0) {
+            length++;
+        }
+
+        return getBytes(length);
+    }
+
+    protected byte[] getBytes(int numBytes) {
+        this.available -= numBytes;
+        if (this.available < 0) {
+            numBytes += this.available;
+            this.available = 0;
+        }
+
+        byte[] bytes = Arrays.copyOfRange(this.data, this.offset, this.offset + numBytes);
+        this.offset += numBytes;
+
+        return bytes;
+    }
 }

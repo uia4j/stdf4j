@@ -130,7 +130,7 @@ public class RecordData {
         }
 
         if (repr.length() == 0) {
-            repr = "(null)";
+            repr = "('')";
         }
 
         return repr;

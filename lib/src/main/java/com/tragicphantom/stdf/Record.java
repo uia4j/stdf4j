@@ -55,6 +55,10 @@ public class Record {
         return this.pos;
     }
 
+    public int getDataLength() {
+        return this.data.length;
+    }
+
     public RecordData getData() throws ParseException {
         if (this.rd == null) {
             this.rd = this.desc.parse(this.pos, this.data, this.byteOrder);

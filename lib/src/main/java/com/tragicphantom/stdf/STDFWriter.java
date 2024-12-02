@@ -202,7 +202,7 @@ public class STDFWriter {
             Object[] list = (Object[]) value;
             // 2024-11-28, KYLE, handle 'N'
             if (arrayType == 'N') {
-                fieldLength += (list.length / 2);
+                fieldLength += (list.length / 2) + (list.length % 2);
             }
             else {
                 for (Object o : list) {
@@ -250,7 +250,8 @@ public class STDFWriter {
             if (data.hasField(fieldName)) {
                 Object value = data.getField(fieldName);
                 if (value != null) {
-                    length += getFieldLength(field.getType(), field.getLength(), field.getArrayType(), value);
+                    final int len = getFieldLength(field.getType(), field.getLength(), field.getArrayType(), value);
+                    length += len;
                 }
                 else if (field.getType() == 'C' && field.getLength() < 0) {
                     length++;
@@ -487,12 +488,12 @@ public class STDFWriter {
 
     // 2024-11-28, KYLE
     protected int _writeN(Object[] list) throws IOException {
-        byte[] bytes = new byte[list.length / 2];
+        byte[] bytes = new byte[list.length / 2 + list.length % 2];
         for (int i = 0; i < bytes.length; i++) {
-            int l = Integer.parseInt(list[2 * i].toString());
-            int r = Integer.parseInt(list[2 * i + 1].toString());
-            bytes[i] = (byte) (l << 4);
-            bytes[i] = (byte) (bytes[i] | (0x0f & r));
+            int low = Integer.parseInt(list[2 * i].toString());
+            int high = (2 * i + 1) >= list.length ? 0 : Integer.parseInt(list[2 * i + 1].toString());
+            bytes[i] = (byte) (0x0f & low);
+            bytes[i] = (byte) (bytes[i] | (high << 4));
         }
         writeBytes(bytes, bytes.length);
         return bytes.length;
